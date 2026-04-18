@@ -1,0 +1,146 @@
+{{ define "budget" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ .Budget.Name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+</head>
+
+<body class="min-h-screen bg-gray-950 px-24 py-8">
+  <a
+    href="#"
+    hx-on:click="event.preventDefault(); history.back()"
+    class="mb-8 text-indigo-600 hover:text-indigo-800 transition-colors">
+    ← Back
+  </a>
+
+  <div class="my-8 flex flex-row justify-between items-center border-2 border-gray-700 rounded-lg p-4">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-400">
+            {{ .Budget.Name }}
+        </h1>
+        <p class="text-gray-500 mt-1 text-xs">
+            {{ .Budget.PeriodStart.Format "2006-01-02" }} →
+            {{ .Budget.PeriodEnd.Format "2006-01-02" }}
+        </p>
+        <p class="text-gray-300 mt-1">
+            {{ .Budget.ActualPeriodStart.Format "2006-01-02" }} →
+            {{ .Budget.ActualPeriodEnd.Format "2006-01-02" }}
+        </p>
+      </div>
+
+    <div class="flex flex-row gap-4">
+      <div class="text-right">
+        <p class="text-xs text-gray-500 uppercase tracking-wide">Total budget</p>
+        <p class="text-lg font-bold text-indigo-400">
+          {{ ( round ( abs .BudgedetSpending ) 3 ) }} NOK
+        </p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-gray-500 uppercase tracking-wide">Out</p>
+        <p class="text-lg font-bold text-red-400">
+          {{ ( round ( abs .Expenses ) 3 ) }} NOK
+        </p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-gray-500 uppercase tracking-wide">In</p>
+        <p class="text-lg font-bold text-green-400">
+          {{ ( round ( abs .Income ) 3 ) }} NOK
+        </p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-gray-500 uppercase tracking-wide">Result</p>
+        <p 
+          class="text-lg font-bold {{ if lt .Result 0.0 }} text-red-400 {{ else }} text-green-400 {{ end }}"
+        >
+          {{ ( round (  .Result ) 3 ) }} NOK
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="grid grid-cols-9 gap-6">
+      <div class="shadow col-span-7">
+          <h2 class="text-xl font-semibold mb-4 text-indigo-600">
+              Budgeted
+          </h2>
+        <div class="relative overflow-x-auto shadow-xs rounded-lg border border-2 border-lg border-gray-700">
+            <table class="w-full text-sm text-left rtl:text-right text-body">
+                <thead class="text-sm text-gray-400 border-b border-gray-700">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 font-medium">
+                        Category
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-medium">
+                            <div class="flex items-center">
+                            Budget
+                                <a href="#">
+                                    <svg class="w-4 h-4 ms-1" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m8 15 4 4 4-4m0-6-4-4-4 4"/></svg>
+                                </a>
+                            </div>
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-medium">
+                            <div class="flex items-center">
+                            Expenses
+                                <a href="#">
+                                    <svg class="w-4 h-4 ms-1" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m8 15 4 4 4-4m0-6-4-4-4 4"/></svg>
+                                </a>
+                            </div>
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-medium">
+                            <span class="sr-only">View</span>
+                        </th>  
+                    </tr>
+                </thead>
+                <tbody>
+                    {{ range .BudgedetCategories }}
+                      <tr class="border-b border-gray-700 text-gray-500">
+                          <th scope="row" class="px-6 py-4 font-medium text-heading whitespace-nowrap">
+                              {{ .Category.PrettyName }}
+                          </th>
+                          <td class="px-6 py-4">
+                              <a 
+                                href="/budgets/{{ $.Budget.ID }}/add-post/{{ .BudgetPost.CategorySlug }}" 
+                                class="font-bold text-indigo-400 hover:cursor-pointer hover:text-indigo-500 transition-colors"
+                              >
+                                {{ .BudgetPost.Amount}}
+                              </a> NOK
+                          </td>
+                          <td class="px-6 py-4">
+                              <span class="font-bold text-red-400">{{ ( abs .Usage.OutAmount ) }}</span> NOK
+                          </td>
+                          <td class="px-6 py-4 text-right">
+                              <a href="/budget-posts/{{ .BudgetPost.ID }}" class="font-medium text-fg-brand hover:underline">View</a>
+                          </td>
+                      </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+      </div>
+      <div class="col-span-2">
+          <h2 class="text-xl font-semibold mb-4 text-indigo-600 text-shadow-lg/30">
+              Available Categories
+          </h2>
+          <div id="unbudgeted-list" class="space-y-2">
+              {{ range .UnbudgedetCategories }}
+                  <div class="flex justify-between items-center border-2 border-gray-700 px-3 py-2 rounded-lg text-gray-500">
+                      <span>{{ .PrettyName }}</span>
+
+                      <button
+                          class="text-sm text-indigo-600 hover:underline"
+                          hx-on:click="window.location.href='/budgets/{{ $.Budget.ID }}/add-post/{{ .Slug }}'"
+                      >
+                          Add
+                      </button>
+                  </div>
+              {{ else }}
+                  <p class="text-gray-400">All categories are budgeted 🎉</p>
+              {{ end }}
+          </div>
+      </div>
+  </div>
+</body>
+</html>
+{{ end }}

@@ -1,0 +1,80 @@
+{{define "accounts"}}
+
+<div class="flex flex-row gap-4">
+
+{{range .Accounts}}
+<div 
+  class="flex-1 rounded-lg border-2 border-gray-700 shadow p-5 hover:cursor-pointer" 
+  hx-on:click="window.location.href='/account/{{ .ID }}/transactions'"
+>
+    <div class="flex justify-between items-center mb-3">
+        <div class="min-w-0">
+            <h2 class="text-lg font-semibold text-indigo-400 truncate">
+                {{.Name}}
+            </h2>
+        </div>
+    </div>
+
+    <div class="space-y-1 text-sm">
+        <p>
+            <span class="font-medium text-gray-400">Account:</span>
+            <span class="text-gray-300">{{.AccountNumber}}</span>
+        </p>
+
+        {{if .Key}}
+        <p>
+            <span class="font-medium text-gray-400">Key:</span>
+            <span class="text-gray-300">{{.Key}}</span>
+        </p>
+        {{end}}
+    </div>
+
+    <div class="mt-4 flex justify-between items-center">
+        <div>
+            <p class="text-xs text-gray-400">Balance</p>
+            <p class="text-xl font-bold 
+                {{if lt .Balance 0.0}}text-red-500{{else}}text-green-600{{end}}">
+                {{printf "%.2f" .Balance}}
+            </p>
+        </div>
+
+        {{if eq .Type "creditcard"}}
+        <div class="text-right">
+            <p class="text-xs text-gray-500">Available</p>
+            <p class="font-semibold text-green-400">
+                {{printf "%.2f" ( add .CreditLimit .Balance )}}
+            </p>
+        </div>
+        {{end}}
+    </div>
+
+    {{if and (eq .Type "creditcard") (gt .CreditLimit 0.0)}}
+    <div class="mt-4">
+        <p class="text-xs text-gray-500 mb-1">Credit usage</p>
+
+        <div class="w-full bg-gray-200 rounded-full h-2">
+            <div 
+                class="bg-indigo-400 h-2 rounded-full"
+                style="width: {{printf "%.0f" (mul (div (abs .Balance) .CreditLimit) 100)}}%"
+            >
+            </div>
+        </div>
+
+        <p class="text-xs mt-1 text-gray-600">
+            Limit: {{printf "%.2f" .CreditLimit}}
+        </p>
+    </div>
+    {{end}}
+
+    {{if .User}}
+    <p class="text-xs text-gray-400 mt-4">
+        Owner: {{.User.FirstName}} {{.User.LastName}}
+    </p>
+    {{end}}
+
+</div>
+{{end}}
+
+</div>
+
+{{end}}

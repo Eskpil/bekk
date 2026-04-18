@@ -1,0 +1,106 @@
+{{define "dashboard"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Your Finances</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body class="bg-gray-950 min-h-screen px-24 py-8">
+    <div id="accounts">
+      <span class="text-xl font-bold text-gray-300">Accounts:</span>
+      <div class="mt-2">
+        {{ template "accounts" . }}
+      </div>
+    </div>
+
+    <hr class="border-t-2 border-gray-700 rounded-lg my-6">
+
+    <div>
+      <span class="text-xl font-bold text-gray-300">Budgets:</span>
+      <div class="flex items-center mt-3">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input 
+            id="show-history" 
+            type="checkbox" 
+            class="sr-only peer"
+            hx-get="/dashboard-budgets"
+            hx-target="#budgets"
+            hx-swap="innerHTML"
+            hx-trigger="change"
+            hx-vals="js:{showHistory: event.target.checked}"
+            hx-on:htmx:afterSwap="this.checked = false"
+          >
+
+          <div class="w-8 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:bg-indigo-600 transition-colors">
+          </div>
+
+          <div class="absolute left-[2px] top-[2px] bg-gray-200 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-full">
+          </div>
+        </label>
+
+        <span class="ml-3 text-sm font-medium text-gray-300 select-none">
+          Show historic entries
+        </span>
+      </div>
+      <div class="mt-2">
+        <div id="budgets">
+          {{ template "dashboard_budgets_list" . }}
+        </div>
+      </div>
+    </div>
+</body>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("show-history").checked = false;
+  });
+</script>
+</html>
+{{end}}
+
+
+{{ define "dashboard_budgets_list" }}
+<div class="flex flex-col space-y-2">
+  {{ range .Buckets }}
+  <div 
+    class="rounded-lg border-2 border-gray-700 shadow p-5 hover:cursor-pointer text-indigo-400 font-bold" 
+    hx-on:click="window.location.href='/budgets/{{ .Budget.ID }}'"
+  >
+    <div class="flex flex-row justify-between items-center">
+      <span class="text-lg font-bold uppercase">{{ .Budget.Name}}</span>
+      <div class="flex flex-row justify-between gap-4">
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">Total budget</p>
+          <p class="text-medium font-bold text-indigo-400">
+            {{ ( round ( abs .TotalBudget ) 3 ) }} NOK
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">Out</p>
+          <p class="text-medium font-bold text-red-400">
+            {{ ( round ( abs .Expenses ) 3 ) }} NOK
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">In</p>
+          <p class="text-medium font-bold text-green-400">
+            {{ ( round ( abs .Income ) 3 ) }} NOK
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">Result</p>
+          <p 
+            class="text-medium font-bold {{ if lt .Result 0.0 }} text-red-400 {{ else }} text-green-400 {{ end }}"
+          >
+            {{ ( round (  .Result ) 3 ) }} NOK
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+  {{ end}}
+</div>
+{{ end }}

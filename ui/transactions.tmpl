@@ -1,0 +1,32 @@
+{{ define "transactions" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Transactions</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-950 px-24 py-8" id="body">
+  <a
+    href="#"
+    hx-on:click="event.preventDefault(); history.back()"
+    class="text-indigo-600 hover:text-indigo-800 transition-colors">
+    ← Back
+  </a>
+  <div class="flex flex-row justify-between mt-8">
+    <h1 class="text-2xl font-bold mb-4 text-indigo-400">Transactions</h1>
+    <div>
+      <h2 class="text-xl font-small text-gray-700">{{ .Account.Name }}</h2>
+      <h3 class="text-sm text-gray-400">{{ .Account.User.FirstName}} {{ .Account.User.LastName }}</h2>
+    </div>
+  </div>
+
+  <div id="transaction-list" class="pt-8">
+    {{ template "transaction_list" . }}
+  </div>
+</body>
+</html>
+{{ end }}
+
+

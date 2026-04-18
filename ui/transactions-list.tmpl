@@ -1,0 +1,84 @@
+{{ define "transaction_list" }}
+
+<div class="relative overflow-x-auto shadow-xs rounded-lg border border-2 border-lg border-gray-700">
+    <table class="w-full text-sm text-left rtl:text-right text-body">
+        <thead class="text-sm text-gray-400 border-b border-gray-700">
+            <tr>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Date
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Type
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Description
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Account
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Amount
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Currency
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                  Category
+                </th>
+                <th scope="col" class="px-6 py-3 font-medium">
+                    <span class="sr-only">View</span>
+                </th>  
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Transactions }}
+              <tr class="border-b border-gray-700 text-gray-500">
+                  <th scope="row" class="px-6 py-4 font-medium text-heading whitespace-nowrap">
+                    {{ .Timestamp.Format "2006-01-02 15:04" }}
+                  </th>
+                  <td class="px-6 py-4">
+                    <span class="px-2 py-1 rounded text-xs font-medium
+                      {{ if eq .Type "debit_card" }} bg-red-100 text-red-700
+                      {{ else if eq .Type "credit_card" }} bg-purple-100 text-purple-700
+                      {{ else if eq .Type "incoming_transfer" }} bg-green-100 text-green-700
+                      {{ else if eq .Type "outgoing_transfer" }} bg-yellow-100 text-yellow-700
+                      {{ else }} bg-gray-100 text-gray-700
+                      {{ end }}">
+                      {{ .Type }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4">
+                    {{ .Description }}
+                  </td>
+                  <td class="px-6 py-4">
+                    {{ .Account.Name }}
+                  </td>
+                  <td class="px-4 py-2 text-sm font-medium
+                    {{ if lt .Amount 0.0 }} text-red-600 {{ else }} text-green-600 {{ end }}">
+                    {{ printf "%.2f" .Amount }}
+                  </td>
+                  <td class="px-4 py-2 text-sm text-gray-700">
+                    {{ .CurrencyCode }}
+                  </td>
+                  <td 
+                    class="px-4 py-2 text-sm text-gray-600 hover:cursor-pointer" 
+                    hx-on:click="window.location.href='/transactions/{{ .ID }}/recategorize'"
+                  >
+                    {{ if .CategoryGuesses }}
+                      {{ $best := index .CategoryGuesses 0 }}
+                      {{ range .CategoryGuesses }}
+                        {{ if gt .Confidence $best.Confidence }}
+                          {{ $best = . }}
+                        {{ end }}
+                      {{ end }}
+                      {{ $best.Category.PrettyName }} <span class="font-small text-gray-400">({{ $best.Confidence }}%)</span>
+                    {{ else }}
+                      <span class="italic text-gray-400">Uncategorized</span>
+                    {{ end }}
+                  </td>
+              </tr>
+            {{ end }}
+        </tbody>
+    </table>
+</div>
+{{ end }}

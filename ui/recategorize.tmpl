@@ -1,0 +1,157 @@
+{{ define "recategorize" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Recategorize Transaction</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-950 text-gray-900 px-24 py-8">
+  <a
+    href="#"
+    hx-on:click="event.preventDefault(); history.back()"
+    class="mb-8 text-indigo-600 hover:text-indigo-800 transition-colors">
+    ← Back
+  </a>
+  <div class="mt-8 shadow border-2 border-gray-700 rounded-lg p-6">
+    <div class="mb-6">
+      <h1 class="text-xl font-semibold text-indigo-400">Recategorize Transaction</h1>
+      <p class="text-sm text-indigo-500">
+        Choose the correct category from model predictions
+      </p>
+    </div>
+    <div class="mb-6 p-4 border rounded bg-gray-50">
+      <div class="text-sm text-gray-500">Transaction ID</div>
+      <div class="font-mono text-sm">{{ .Transaction.ID }}</div>
+
+      <div class="mt-2 text-sm">
+        <span class="text-gray-500">Amount:</span>
+        {{ .Transaction.Amount }} {{ .Transaction.CurrencyCode }}
+      </div>
+
+      <div class="text-sm">
+        <span class="text-gray-500">Type:</span>
+        {{ .Transaction.Type }}
+      </div>
+
+      <div class="text-sm">
+        <span class="text-gray-500">Timestamp:</span>
+        {{ .Transaction.Timestamp }}
+      </div>
+
+      <div class="text-sm">
+        <span class="text-gray-500">Description:</span>
+        {{ .Transaction.Description }}
+      </div>
+    </div>
+
+    <div class="mb-4">
+      <div class="text-sm text-gray-400">Current category (highest confidence)</div>
+      {{ if .Transaction.CategoryGuesses }}
+        {{ $best := index .Transaction.CategoryGuesses 0 }}
+        {{ range .Transaction.CategoryGuesses }}
+          {{ if gt .Confidence $best.Confidence }}
+            {{ $best = . }}
+          {{ end }}
+        {{ end }}
+
+        <div class="font-medium text-gray-500">
+          {{ $best.Category.PrettyName }}
+          <span class="text-xs text-blue-400">
+            ({{ $best.Confidence }}%)
+          </span>
+        </div>
+      {{ else }}
+        <span class="italic text-gray-400">Uncategorized</span>
+      {{ end }}
+    </div>
+
+    <div class="space-y-2 mt-4">
+      <div>
+        <div class="text-sm font-medium text-gray-600 mb-2">
+          All category guesses
+        </div>
+        {{ range .Transaction.CategoryGuesses }}
+          <div class="flex items-center justify-between p-3 border-2 border-gray-700 rounded">
+            <div>
+              <div class="font-medium text-indigo-400">
+                {{ .Category.PrettyName }}
+              </div>
+              <div class="font-xs text-gray-400">
+                {{ .Category.SubPrettyName }}
+              </div>
+
+              <div class="text-xs text-gray-500">
+                Confidence: <span class="text-blue-400">{{ .Confidence }}%</span>
+              </div>
+            </div>
+
+            <button 
+              class="w-32 bg-indigo-600 text-white text-sm font-medium py-2 rounded-lg 
+                    hover:bg-indigo-700 transition-colors focus:ring-2 focus:ring-blue-400"
+              hx-post="/transactions/{{ $.Transaction.ID }}/apply-category/{{ .CategoryID }}"
+              hx-target="#response"
+              hx-swap="innerHTML"
+            >
+              Select
+            </button>
+          </div>
+        {{ end }}
+      </div>
+      <div class="space-y-2">
+        <div class="text-sm font-medium text-gray-600 mb-2">
+          Other categories
+        </div>
+
+        <input 
+          type="text" 
+          name="search" 
+          placeholder="Kino" 
+          required
+          class="w-full px-3 py-2 border-2 border-gray-700 rounded-lg  bg-gray-950
+                  focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-400" 
+          hx-post="/transactions/{{ .Transaction.ID }}/search-categories"
+          hx-trigger="input changed, keyup[key=='Enter'], load"
+          hx-target="#other-categories"
+          hx-indicator=".htmx-indicator"
+
+          />
+
+        <div id="other-categories" class="space-y-2">
+          {{ template "other_category_selections" .  }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
+{{ end }}
+
+{{ define "other_category_selections" }}
+
+{{ range .Categories }}
+<div class="flex items-center justify-between p-3 border-2 border-gray-700 rounded-lg">
+  <div>
+    <div class="font-medium text-indigo-400">
+      {{ .PrettyName }}
+    </div>
+    <div class="font-xs text-gray-400">
+      {{ .SubPrettyName }}
+    </div>
+  </div>
+  <button 
+    class="w-32 bg-indigo-600 text-white text-sm font-medium py-2 rounded-lg 
+          hover:bg-indigo-700 transition-colors focus:ring-2 focus:ring-blue-400"
+    hx-post="/transactions/{{ $.Transaction.ID }}/apply-category/{{ .ID }}"
+    hx-target="#response"
+    hx-swap="innerHTML"
+  >
+    Select
+  </button>
+</div>
+{{ end }}
+
+{{ end }}

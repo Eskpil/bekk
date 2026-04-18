@@ -1,0 +1,60 @@
+{{ define "budget_post" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Transactions</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="min-h-screen bg-gray-950 px-24 py-8 flex flex-col">
+  <a
+    href="#"
+    hx-on:click="event.preventDefault(); history.back()"
+    class="mb-8 text-indigo-600 hover:text-indigo-800 transition-colors">
+    ← Back
+  </a>
+  <div class="rounded-lg p-6 mb-8 shadow-lg border-2 border-gray-700">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-indigo-600">Transactions</h1>
+        <p class="text-sm text-gray-400 mt-1">
+          {{ .BudgetPost.Budget.Name }} · {{ .BudgetPost.CategorySlug }}
+        </p>
+      </div>
+      <div class="flex gap-8">
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">Budgeted Usage</p>
+          <p class="text-lg font-bold text-indigo-400">
+            {{ .BudgetPost.Amount }} NOK
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">Out</p>
+          <p class="text-lg font-bold text-red-400">
+            {{ ( abs .OutAmount ) }} NOK
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-gray-500 uppercase tracking-wide">In</p>
+          <p class="text-lg font-bold text-green-400">
+            {{ ( abs .InAmount ) }} NOK
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="mt-6">
+      <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+        <div 
+          class="bg-indigo-400 h-2 rounded-full transition-all duration-300"
+          style="width: {{ if gt (abs .BudgetPost.Amount) 0.0 }}{{ mul (div (abs .OutAmount) (abs .BudgetPost.Amount)) 100 }}{{ else }}0{{ end }}%">
+        </div>
+      </div>
+    </div>
+  </div>
+    {{ template "transaction_list" . }}
+  </div>
+</body>
+</html>
+{{ end }}
