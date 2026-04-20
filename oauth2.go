@@ -26,7 +26,8 @@ const (
 	authorizationEndpoint = "https://api.sparebank1.no/oauth/authorize"
 	tokenEndpoint         = "https://api.sparebank1.no/oauth/token"
 	stateCookieName       = "oauthState"
-	redirectURI           = "http://localhost:8090/auth/callback"
+
+// redirectURI           = "http://localhost:8090/auth/callback"
 )
 
 var scopes = []string{}
@@ -34,6 +35,8 @@ var scopes = []string{}
 type server struct {
 	clientID     string
 	clientSecret string
+	finInst      string
+	redirectURI  string
 	db           *gorm.DB
 }
 
@@ -45,11 +48,13 @@ type Oauth2Token struct {
 	expiry       time.Time
 }
 
-func NewServer(db *gorm.DB, clientID, clientSecret string) *server {
+func NewServer(db *gorm.DB, finInst, redirectURI, clientID, clientSecret string) *server {
 	return &server{
 		clientID:     clientID,
 		clientSecret: clientSecret,
 		db:           db,
+		finInst:      finInst,
+		redirectURI:  redirectURI,
 	}
 }
 
@@ -76,7 +81,7 @@ func (s *server) Authorize(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	u, err := s.createAuthorizationRequestURL(redirectURI, state)
+	u, err := s.createAuthorizationRequestURL(s.redirectURI, state)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)
 		return
@@ -222,7 +227,7 @@ func (s *server) createAuthorizationRequestURL(
 	q := u.Query()
 	q.Set("response_type", "code")
 	q.Set("client_id", s.clientID)
-	q.Set("finInst", "fid-smn")
+	q.Set("finInst", s.finInst)
 	if redirectURI != "" {
 		q.Set("redirect_uri", redirectURI)
 	}
@@ -260,7 +265,7 @@ func (s *server) exchange(ctx context.Context, code string, state string) (*Oaut
 		"code":          {code},
 		"grant_type":    {"authorization_code"},
 		"state":         {state},
-		"redirect_uri":  {redirectURI},
+		"redirect_uri":  {s.redirectURI},
 	}
 	req, err := http.NewRequest("POST", tokenEndpoint, strings.NewReader(v.Encode()))
 	if err != nil {

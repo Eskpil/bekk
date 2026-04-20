@@ -28,7 +28,7 @@ func main() {
 
 	_ = g.AutoMigrate(schema.Session{}, schema.User{}, schema.AccessToken{}, schema.RefreshToken{}, schema.CategoryGuess{}, schema.Category{}, schema.Budget{}, schema.BudgetPost{})
 
-	s := oauth2.NewServer(g, os.Getenv("CLIENT_ID"), os.Getenv("CLIENT_SECRET"))
+	s := oauth2.NewServer(g, os.Getenv("FIN_INST"), os.Getenv("REDIRECT_URI"), os.Getenv("CLIENT_ID"), os.Getenv("CLIENT_SECRET"))
 
 	port := 8090
 
