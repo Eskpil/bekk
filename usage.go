@@ -22,7 +22,11 @@ func GetBudgetPostTransactions(ctx context.Context, g *gorm.DB, categorySlug str
 			FROM category_guesses cg
 			JOIN categories c ON c.id = cg.category_id
 			WHERE cg.transaction_id = transactions.id
-			AND cg.confidence = 100
+			AND cg.confidence = (
+				SELECT MAX(cg2.confidence)
+				FROM category_guesses cg2
+				WHERE cg2.transaction_id = transactions.id
+			)
 			AND c.slug = ?
 		)
 	`, categorySlug).
@@ -30,24 +34,28 @@ func GetBudgetPostTransactions(ctx context.Context, g *gorm.DB, categorySlug str
 		Where("transactions.timestamp <= ?", periodEnd).
 		Preload("CategoryGuesses.Category").
 		Preload("Account").
+		Order("timestamp DESC").
 		Find(&transactions).Error
 
 	return transactions, err
 }
 
 func CalculateBudgetPostUsageOverTransactions(transactions []schema.Transaction) (float64, float64) {
-	var sumIn float64
-	var sumOut float64
+	var income float64
+	var expenses float64
 
 	for _, transaction := range transactions {
-		if 0 > transaction.Amount {
-			sumOut += transaction.Amount
-		} else {
-			sumIn += transaction.Amount
+		switch transaction.Direction {
+		case schema.In:
+			income += transaction.Amount
+		case schema.Out:
+			expenses += math.Abs(transaction.Amount)
+		case schema.Internal:
+		default:
 		}
 	}
 
-	return sumIn, sumOut
+	return income, expenses
 }
 
 func CalculateBudgetPostUsage(ctx context.Context, g *gorm.DB, periodStart, periodEnd time.Time, categorySlug string) (float64, float64, error) {
@@ -70,19 +78,7 @@ func CalculateTotalPeriodUsage(ctx context.Context, g *gorm.DB, start time.Time,
 		return 0, 0, err
 	}
 
-	var income float64
-	var expenses float64
-
-	for _, transaction := range transactions {
-		switch transaction.Direction {
-		case schema.In:
-			income += transaction.Amount
-		case schema.Out:
-			expenses += math.Abs(transaction.Amount)
-		case schema.Internal:
-		default:
-		}
-	}
+	income, expenses := CalculateBudgetPostUsageOverTransactions(transactions)
 
 	return income, expenses, nil
 }

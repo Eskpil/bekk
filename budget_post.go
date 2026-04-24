@@ -52,7 +52,7 @@ func (s *server) handleAddBudgetPost(w http.ResponseWriter, r *http.Request, use
 	budgetID := r.PathValue("budget_id")
 	categorySlug := r.PathValue("category_slug")
 
-	existing, err := gorm.G[schema.BudgetPost](s.db).Where("budget_id = ? and category_slug = ? and user_id = ?", budgetID, categorySlug).First(ctx)
+	existing, err := gorm.G[schema.BudgetPost](s.db).Where("budget_id = ? and category_slug = ?", budgetID, categorySlug).First(ctx)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			fmt.Println("failed to execute query", err)

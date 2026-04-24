@@ -108,7 +108,7 @@
                               </a> NOK
                           </td>
                           <td class="px-6 py-4">
-                              <span class="font-bold text-red-400">{{ ( abs .Usage.OutAmount ) }}</span> NOK
+                              <span class="font-bold text-red-400">{{ ( round ( abs .Usage.OutAmount ) 2 ) }}</span> NOK
                           </td>
                           <td class="px-6 py-4 text-right">
                               <a href="/budget-posts/{{ .BudgetPost.ID }}" class="font-medium text-fg-brand hover:underline">View</a>

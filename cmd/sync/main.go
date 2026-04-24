@@ -159,6 +159,11 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 		return nil, err
 	}
 
+	// bytes, _ := json.Marshal(sbankTransactions)
+
+	// fmt.Println(string(bytes))
+	// panic("he")
+
 	transactions := make([]*schema.Transaction, 0, len(sbankTransactions))
 
 	loc, err := time.LoadLocation("Europe/Oslo")
@@ -170,19 +175,25 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 		for _, sbankTransaction := range sbankTransactions {
 			fingerprint := sparebank1.TransactionFingerprint(sbankTransaction.Transaction)
 
+			origin, err := json.Marshal(sbankTransaction)
+			if err != nil {
+				panic(err)
+				continue
+			}
+
 			// --- classify type ---
 			var typ schema.TransactionType
 			var dir schema.Direction
 			switch sbankTransaction.Transaction.TypeCode {
-			case "R_714", "R_068", "R_709", "R_710", "K_0044", "R_943", "K_044":
+			case "R_714", "R_068", "R_709", "R_710", "K_0044", "R_943", "K_044", "R_946", "R_151":
 				dir = schema.Out
 
 				typ = schema.DebitCard
-			case "R_561", "PAYCTDOMOUPKID", "PAYCTDOMOUPME", "PAYCTTRADOMTNP":
+			case "R_561", "PAYCTDOMOUPKID", "PAYCTDOMOUPME", "R_156":
 				dir = schema.Out
 
 				typ = schema.OutgoingTransfer
-			case "R_531", "R_014", "R_200", "R_260":
+			case "R_531", "R_014", "R_200", "R_260", "R_739", "K_0052", "PAYCTTRADOMTNP":
 				dir = schema.Internal
 
 				typ = schema.InternalTransfer
@@ -194,11 +205,11 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 				dir = schema.Internal
 
 				typ = schema.Payment
-			case "K_0055":
+			case "K_0055", "R_760":
 				dir = schema.Out
 
 				typ = schema.Fee
-			case "K_0051", "R_197", "R_960":
+			case "K_0051", "R_197", "R_960", "R_013", "R_351":
 				dir = schema.In
 
 				typ = schema.IncomingTransfer
@@ -227,6 +238,7 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 				Direction:       dir,
 				Description:     sbankTransaction.Transaction.Description,
 				CategoryGuesses: categories,
+				Origin:          string(origin),
 				Timestamp:       t,
 			}
 
@@ -277,6 +289,9 @@ func main() {
 	}
 
 	for _, user := range users {
+		if user.Email == "linusen.a@gmail.com" {
+			continue
+		}
 
 		accessToken, err := s.GetAccessToken(ctx, g, user)
 		if err != nil {

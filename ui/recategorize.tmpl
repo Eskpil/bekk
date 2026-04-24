@@ -4,8 +4,65 @@
 <head>
   <meta charset="UTF-8" />
   <title>Recategorize Transaction</title>
+  <link href="https://unpkg.com/prismjs/themes/prism-tomorrow.css" rel="stylesheet" />
+  <style>
+  /* --- Base reset --- */
+  code[class*="language-"],
+  pre[class*="language-"] {
+    background: transparent !important;
+    color: #d1d5db; /* gray-300 */
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
+  }
+
+  /* --- Container styling (match your cards) --- */
+  pre[class*="language-"] {
+    background: #111827 !important; /* gray-900 */
+    padding: 1rem;
+    border-radius: 0.5rem;
+    border: 2px solid #374151; /* gray-700 */
+    overflow: auto;
+    line-height: 1.6;
+  }
+
+  /* --- JSON tokens aligned to your palette --- */
+
+  /* keys */
+  .token.property {
+    color: #818cf8; /* indigo-400 */
+  }
+
+  /* strings */
+  .token.string {
+    color: #34d399; /* green-400 (adds contrast without clashing) */
+  }
+
+  /* numbers */
+  .token.number {
+    color: #60a5fa; /* blue-400 */
+  }
+
+  /* booleans & null */
+  .token.boolean,
+  .token.null {
+    color: #f87171; /* red-400 */
+  }
+
+  /* punctuation */
+  .token.punctuation {
+    color: #9ca3af; /* gray-400 */
+  }
+
+  /* subtle dim for operators */
+  .token.operator {
+    color: #6b7280; /* gray-500 */
+  }
+  </style>
+
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/prismjs/prism.js"></script>
+  <script src="https://unpkg.com/prismjs/components/prism-json.min.js"></script>
 </head>
 
 <body class="bg-gray-950 text-gray-900 px-24 py-8">
@@ -39,6 +96,11 @@
       <div class="text-sm">
         <span class="text-gray-500">Timestamp:</span>
         {{ .Transaction.Timestamp }}
+      </div>
+
+      <div class="text-sm">
+        <span class="text-gray-500">Direction:</span>
+        {{ .Transaction.Direction }}
       </div>
 
       <div class="text-sm">
@@ -116,8 +178,7 @@
           hx-trigger="input changed, keyup[key=='Enter'], load"
           hx-target="#other-categories"
           hx-indicator=".htmx-indicator"
-
-          />
+        />
 
         <div id="other-categories" class="space-y-2">
           {{ template "other_category_selections" .  }}
@@ -125,6 +186,11 @@
       </div>
     </div>
   </div>
+
+
+  <pre class="rounded-lg border border-gray-700 overflow-auto">
+  <code class="language-json">{{ prettyjsonstring .Transaction.Origin }}</code>
+  </pre>
 
 </body>
 </html>

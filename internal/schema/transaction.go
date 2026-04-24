@@ -47,6 +47,8 @@ type Transaction struct {
 	Timestamp    time.Time       `json:"timestamp"`
 	Description  string          `json:"description"`
 
+	Origin string `json:"origin"`
+
 	CategoryGuesses []CategoryGuess `gorm:"foreignKey:TransactionID"`
 }
 

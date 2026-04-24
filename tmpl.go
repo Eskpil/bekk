@@ -1,6 +1,7 @@
 package ljwm
 
 import (
+	"encoding/json"
 	"math"
 	"text/template"
 )
@@ -25,6 +26,22 @@ var funcMap = template.FuncMap{
 	},
 	"mul": func(a, b float64) float64 {
 		return a * b
+	},
+	"prettyjsonstring": func(v string) (string, error) {
+		var obj any
+
+		// Step 1: parse the JSON string
+		if err := json.Unmarshal([]byte(v), &obj); err != nil {
+			return "", err
+		}
+
+		// Step 2: pretty-print it like jq
+		b, err := json.MarshalIndent(obj, "", "  ")
+		if err != nil {
+			return "", err
+		}
+
+		return string(b), nil
 	},
 }
 
