@@ -289,10 +289,6 @@ func main() {
 	}
 
 	for _, user := range users {
-		if user.Email == "linusen.a@gmail.com" {
-			continue
-		}
-
 		accessToken, err := s.GetAccessToken(ctx, g, user)
 		if err != nil {
 			panic(err)
