@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 
 	"gorm.io/gorm"
 )
@@ -31,11 +31,11 @@ type DashboardBudgetsResponse struct {
 	Buckets []BudgetBucket
 }
 
-func (s *server) fillBudgetBuckets(ctx context.Context, budgets []schema.Budget) ([]BudgetBucket, error) {
+func (s *Bekk) fillBudgetBuckets(ctx context.Context, budgets []schema.Budget) ([]BudgetBucket, error) {
 	var buckets []BudgetBucket
 
 	for _, budget := range budgets {
-		income, expenses, err := CalculateTotalPeriodUsage(ctx, s.db, budget.ActualPeriodStart, budget.ActualPeriodEnd)
+		income, expenses, err := CalculateTotalPeriodUsage(ctx, s.db, budget.UserID, budget.ActualPeriodStart, budget.ActualPeriodEnd)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +59,7 @@ func (s *server) fillBudgetBuckets(ctx context.Context, budgets []schema.Budget)
 	return buckets, nil
 }
 
-func (s *server) Dashboard(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Dashboard(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -113,7 +113,7 @@ func (s *server) Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) DashboardBudgets(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) DashboardBudgets(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 

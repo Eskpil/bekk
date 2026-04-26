@@ -42,6 +42,8 @@ type Transaction struct {
 	CurrencyCode string          `json:"currency_code"`
 	AccountID    string          `json:"-"`
 	Account      *Account        `json:"account,omitempty"`
+	UserID       string          `json:"-"`
+	User         *User           `json:"user,omitempty"`
 	Type         TransactionType `json:"type"`
 	Direction    Direction       `json:"direction"`
 	Timestamp    time.Time       `json:"timestamp"`

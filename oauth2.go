@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"ljwm/internal/schema"
-	"ljwm/sparebank1"
+	"bekk/internal/schema"
+	"bekk/sparebank1"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -26,19 +26,8 @@ const (
 	authorizationEndpoint = "https://api.sparebank1.no/oauth/authorize"
 	tokenEndpoint         = "https://api.sparebank1.no/oauth/token"
 	stateCookieName       = "oauthState"
-
-// redirectURI           = "http://localhost:8090/auth/callback"
+	clientCookieName      = "clientId"
 )
-
-var scopes = []string{}
-
-type server struct {
-	clientID     string
-	clientSecret string
-	finInst      string
-	redirectURI  string
-	db           *gorm.DB
-}
 
 type Oauth2Token struct {
 	AccessToken  string `json:"access_token"`
@@ -48,45 +37,17 @@ type Oauth2Token struct {
 	expiry       time.Time
 }
 
-func NewServer(db *gorm.DB, finInst, redirectURI, clientID, clientSecret string) *server {
-	return &server{
-		clientID:     clientID,
-		clientSecret: clientSecret,
-		db:           db,
-		finInst:      finInst,
-		redirectURI:  redirectURI,
-	}
-}
-
-func (s *server) NewMux() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/auth/callback", s.Callback)
-	mux.HandleFunc("/auth/authorize", s.Authorize)
-	mux.HandleFunc("/", s.Dashboard)
-	mux.HandleFunc("/dashboard-budgets", s.DashboardBudgets)
-	mux.HandleFunc("/account/{account_id}/transactions", s.Transactions)
-	mux.HandleFunc("/transactions/{transaction_id}/recategorize", s.Recategorize)
-	mux.HandleFunc("/transactions/{transaction_id}/search-categories", s.SearchCategories)
-	mux.HandleFunc("/transactions/{transaction_id}/apply-category/{category_id}", s.ApplyCategory)
-	mux.HandleFunc("/create-budget", s.CreateBudget)
-	mux.HandleFunc("/budgets/{budget_id}", s.Budget)
-	mux.HandleFunc("/budgets/{budget_id}/add-post/{category_slug}", s.AddBudgetPost)
-	mux.HandleFunc("/budget-posts/{id}", s.BudgetPost)
-	return mux
-}
-
-func (s *server) Authorize(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Authorize(w http.ResponseWriter, r *http.Request) {
 	state, err := generateState()
 	if err != nil {
+		fmt.Println(err)
 		s.writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	u, err := s.createAuthorizationRequestURL(s.redirectURI, state)
-	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	log.Printf("authorization request url = %v\n", u)
+	query := r.URL.Query()
+
+	// Get a single parameter
+	clientID := query.Get("client_id")
 
 	// Set state to cookie
 	cookie := &http.Cookie{
@@ -98,11 +59,29 @@ func (s *server) Authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, cookie)
 
+	cookie = &http.Cookie{
+		Name:     clientCookieName,
+		Value:    clientID,
+		Path:     "/",
+		Expires:  time.Now().Add(10 * time.Minute),
+		HttpOnly: true,
+	}
+	http.SetCookie(w, cookie)
+
+	u, err := s.createAuthorizationRequestURL(clientID, state)
+	if err != nil {
+		fmt.Println(err)
+		s.writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	log.Printf("authorization request url = %v\n", u)
+
 	// Send authorization request by redirection
 	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
-func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Callback(w http.ResponseWriter, r *http.Request) {
 	log.Printf("callback: state=%v, code=%v", r.FormValue("state"), r.FormValue("code"))
 
 	// 1. Handle OAuth error response
@@ -117,6 +96,21 @@ func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
+
+	clientID, err := r.Cookie(clientCookieName)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, fmt.Errorf("authorization error: %v", err))
+		return
+
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     clientCookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+	})
 
 	// Clear state cookie (prevent replay)
 	http.SetCookie(w, &http.Cookie{
@@ -138,7 +132,7 @@ func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	// 4. Exchange code for token
-	token, err := s.exchange(ctx, code, state)
+	token, err := s.exchange(ctx, clientID.Value, code, state)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)
 		return
@@ -186,6 +180,7 @@ func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
 			// Update existing user
 			existing.AccessTokenID = accessToken.ID
 			existing.RefreshTokenID = refreshToken.ID
+			existing.Oauth2ClientID = clientID.Value
 
 			_, err = gorm.G[*schema.User](tx).Where("id = ?", existing.ID).Updates(ctx, user)
 			return err
@@ -194,6 +189,7 @@ func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
 		// New user
 		user.AccessTokenID = accessToken.ID
 		user.RefreshTokenID = refreshToken.ID
+		user.Oauth2ClientID = clientID.Value
 
 		return gorm.G[schema.User](tx).Create(ctx, user)
 	})
@@ -215,8 +211,8 @@ func (s *server) Callback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-func (s *server) createAuthorizationRequestURL(
-	redirectURI string,
+func (s *Bekk) createAuthorizationRequestURL(
+	clientId string,
 	state string,
 ) (*url.URL, error) {
 	u, err := url.Parse(authorizationEndpoint)
@@ -224,12 +220,17 @@ func (s *server) createAuthorizationRequestURL(
 		return nil, err
 	}
 
+	oauth2Client, err := s.findOauth2Client(clientId)
+	if err != nil {
+		return nil, err
+	}
+
 	q := u.Query()
 	q.Set("response_type", "code")
-	q.Set("client_id", s.clientID)
-	q.Set("finInst", s.finInst)
-	if redirectURI != "" {
-		q.Set("redirect_uri", redirectURI)
+	q.Set("client_id", oauth2Client.ClientID)
+	q.Set("finInst", oauth2Client.FinInst)
+	if s.cfg.RedirectURL != "" {
+		q.Set("redirect_uri", s.cfg.RedirectURL)
 	}
 	q.Set("state", state)
 	u.RawQuery = q.Encode()
@@ -258,14 +259,19 @@ func validateState(r *http.Request) (string, error) {
 	return state, nil
 }
 
-func (s *server) exchange(ctx context.Context, code string, state string) (*Oauth2Token, error) {
+func (s *Bekk) exchange(ctx context.Context, clientId string, code string, state string) (*Oauth2Token, error) {
+	oauth2Client, err := s.findOauth2Client(clientId)
+	if err != nil {
+		return nil, err
+	}
+
 	v := url.Values{
-		"client_id":     {s.clientID},
-		"client_secret": {s.clientSecret},
+		"client_id":     {oauth2Client.ClientID},
+		"client_secret": {oauth2Client.ClientSecret},
 		"code":          {code},
 		"grant_type":    {"authorization_code"},
 		"state":         {state},
-		"redirect_uri":  {s.redirectURI},
+		"redirect_uri":  {s.cfg.RedirectURL},
 	}
 	req, err := http.NewRequest("POST", tokenEndpoint, strings.NewReader(v.Encode()))
 	if err != nil {
@@ -307,9 +313,4 @@ func (s *server) exchange(ctx context.Context, code string, state string) (*Oaut
 	}
 
 	return token, nil
-}
-
-func (s *server) writeError(w http.ResponseWriter, code int, err error) {
-	w.WriteHeader(code)
-	fmt.Fprint(w, err.Error())
 }

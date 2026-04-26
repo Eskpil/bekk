@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"ljwm/internal/schema"
-	"ljwm/utils"
+	"bekk/internal/schema"
+	"bekk/utils"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -37,7 +37,12 @@ type BudgetResponse struct {
 	BudgedetCategories   []BudgedetCategory
 }
 
-func (s *server) getCreateBudgetPage(w http.ResponseWriter, r *http.Request) {
+type BudgetPageResponse struct {
+	User        schema.User
+	LastBudgets []BudgetBucket
+}
+
+func (s *Bekk) getCreateBudgetPage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -54,10 +59,33 @@ func (s *server) getCreateBudgetPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	Templates.ExecuteTemplate(w, "create_budget", user)
+	budgets, err := gorm.G[schema.Budget](s.db).
+		Where("user_id = ?", user.ID).
+		Order("actual_period_start DESC").
+		Limit(3).
+		Find(ctx)
+	if err != nil {
+		fmt.Println("failed to get accounts", err)
+		s.writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	buckets, err := s.fillBudgetBuckets(ctx, budgets)
+	if err != nil {
+		fmt.Println("failed to get buckets", err)
+		s.writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	data := BudgetPageResponse{
+		User:        user,
+		LastBudgets: buckets,
+	}
+
+	Templates.ExecuteTemplate(w, "create_budget", data)
 }
 
-func (s *server) CreateBudget(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) CreateBudget(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		s.getCreateBudgetPage(w, r)
 		return
@@ -126,7 +154,7 @@ func (s *server) CreateBudget(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", fmt.Sprintf("/budgets/%s", budget.ID))
 }
 
-func (s *server) Budget(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Budget(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -184,14 +212,14 @@ func (s *server) Budget(w http.ResponseWriter, r *http.Request) {
 	usedAmounts := make(map[string]Usage)
 	budgetPostMap := make(map[string]schema.BudgetPost)
 
-	income, expenses, err := CalculateTotalPeriodUsage(ctx, s.db, budget.ActualPeriodStart, budget.ActualPeriodEnd)
+	income, expenses, err := CalculateTotalPeriodUsage(ctx, s.db, user.ID, budget.ActualPeriodStart, budget.ActualPeriodEnd)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 
 	for _, p := range budgetPosts {
-		inAmount, outAmount, err := CalculateBudgetPostUsage(ctx, s.db, p.Budget.ActualPeriodStart, p.Budget.ActualPeriodEnd, p.CategorySlug)
+		inAmount, outAmount, err := CalculateBudgetPostUsage(ctx, s.db, user.ID, p.Budget.ActualPeriodStart, p.Budget.ActualPeriodEnd, p.CategorySlug)
 		if err != nil {
 			fmt.Println("could not calculate budget post usage", err)
 			s.writeError(w, http.StatusInternalServerError, err)

@@ -21,30 +21,39 @@
 
     <div>
       <span class="text-xl font-bold text-gray-300">Budgets:</span>
-      <div class="flex items-center mt-3">
-        <label class="relative inline-flex items-center cursor-pointer">
-          <input 
-            id="show-history" 
-            type="checkbox" 
-            class="sr-only peer"
-            hx-get="/dashboard-budgets"
-            hx-target="#budgets"
-            hx-swap="innerHTML"
-            hx-trigger="change"
-            hx-vals="js:{showHistory: event.target.checked}"
-            hx-on:htmx:afterSwap="this.checked = false"
-          >
+      <div class="flex flex-row justify-between w-full">
+        <div class="flex items-center mt-3">
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input 
+              id="show-history" 
+              type="checkbox" 
+              class="sr-only peer"
+              hx-get="/dashboard-budgets"
+              hx-target="#budgets"
+              hx-swap="innerHTML"
+              hx-trigger="change"
+              hx-vals="js:{showHistory: event.target.checked}"
+              hx-on:htmx:afterSwap="this.checked = false"
+            >
 
-          <div class="w-8 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:bg-indigo-600 transition-colors">
-          </div>
+            <div class="w-8 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:bg-indigo-600 transition-colors">
+            </div>
 
-          <div class="absolute left-[2px] top-[2px] bg-gray-200 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-full">
-          </div>
-        </label>
+            <div class="absolute left-[2px] top-[2px] bg-gray-200 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-full">
+            </div>
+          </label>
 
-        <span class="ml-3 text-sm font-medium text-gray-300 select-none">
-          Show historic entries
-        </span>
+          <span class="ml-3 text-sm font-medium text-gray-300 select-none">
+            Show historic entries
+          </span>
+        </div>
+
+        <button type="submit"
+          hx-on:click="window.location.href = '/create-budget'"
+          class="w-32 bg-indigo-600 text-white text-sm font-medium py-2.5 rounded-lg 
+                 hover:bg-indigo-700 transition-colors focus:ring-2 focus:ring-blue-400">
+                 New budget
+        </button>
       </div>
       <div class="mt-2">
         <div id="budgets">

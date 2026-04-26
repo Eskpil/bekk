@@ -1,3 +1,11 @@
 .env
 oauth.yml
 test.db
+bekk.yml
+tmp
+transactions-ingrid.json
+oauth-ingrid.yml
+test.sql
+update.sql
+jq
+t

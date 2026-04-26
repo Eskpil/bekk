@@ -1,16 +1,16 @@
-package ljwm
+package bekk
 
 import (
 	"context"
 	"math"
 	"time"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 
 	"gorm.io/gorm"
 )
 
-func GetBudgetPostTransactions(ctx context.Context, g *gorm.DB, categorySlug string, periodStart, periodEnd time.Time) ([]schema.Transaction, error) {
+func GetBudgetPostTransactions(ctx context.Context, g *gorm.DB, userId string, categorySlug string, periodStart, periodEnd time.Time) ([]schema.Transaction, error) {
 	var transactions []schema.Transaction
 
 	err := g.
@@ -32,6 +32,7 @@ func GetBudgetPostTransactions(ctx context.Context, g *gorm.DB, categorySlug str
 	`, categorySlug).
 		Where("transactions.timestamp >= ?", periodStart).
 		Where("transactions.timestamp <= ?", periodEnd).
+		Where("user_id = ?", userId).
 		Preload("CategoryGuesses.Category").
 		Preload("Account").
 		Order("timestamp DESC").
@@ -58,8 +59,8 @@ func CalculateBudgetPostUsageOverTransactions(transactions []schema.Transaction)
 	return income, expenses
 }
 
-func CalculateBudgetPostUsage(ctx context.Context, g *gorm.DB, periodStart, periodEnd time.Time, categorySlug string) (float64, float64, error) {
-	transactions, err := GetBudgetPostTransactions(ctx, g, categorySlug, periodStart, periodEnd)
+func CalculateBudgetPostUsage(ctx context.Context, g *gorm.DB, userId string, periodStart, periodEnd time.Time, categorySlug string) (float64, float64, error) {
+	transactions, err := GetBudgetPostTransactions(ctx, g, userId, categorySlug, periodStart, periodEnd)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -69,10 +70,11 @@ func CalculateBudgetPostUsage(ctx context.Context, g *gorm.DB, periodStart, peri
 	return sumIn, sumOut, nil
 }
 
-func CalculateTotalPeriodUsage(ctx context.Context, g *gorm.DB, start time.Time, end time.Time) (float64, float64, error) {
+func CalculateTotalPeriodUsage(ctx context.Context, g *gorm.DB, userId string, start time.Time, end time.Time) (float64, float64, error) {
 	transactions, err := gorm.G[schema.Transaction](g).
 		Where("transactions.timestamp >= ?", start).
 		Where("transactions.timestamp <= ?", end).
+		Where("user_id = ?", userId).
 		Find(ctx)
 	if err != nil {
 		return 0, 0, err

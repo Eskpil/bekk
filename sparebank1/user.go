@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 )
 
 type User struct {

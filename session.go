@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"

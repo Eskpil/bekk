@@ -5,17 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
-	"os"
 	"time"
 
-	"ljwm"
-	"ljwm/internal/schema"
-	"ljwm/sparebank1"
+	"bekk"
+
+	"bekk/config"
+	"bekk/internal/schema"
+	"bekk/sparebank1"
 
 	"github.com/google/uuid"
-	"github.com/joho/godotenv"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -178,7 +176,6 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 			origin, err := json.Marshal(sbankTransaction)
 			if err != nil {
 				panic(err)
-				continue
 			}
 
 			// --- classify type ---
@@ -189,11 +186,11 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 				dir = schema.Out
 
 				typ = schema.DebitCard
-			case "R_561", "PAYCTDOMOUPKID", "PAYCTDOMOUPME", "R_156":
+			case "R_561", "PAYCTDOMOUPKID", "PAYCTDOMOUPME", "R_156", "R_962":
 				dir = schema.Out
 
 				typ = schema.OutgoingTransfer
-			case "R_531", "R_014", "R_200", "R_260", "R_739", "K_0052", "PAYCTTRADOMTNP":
+			case "R_914", "R_531", "R_014", "R_200", "R_260", "R_739", "K_0052", "PAYCTTRADOMTNP":
 				dir = schema.Internal
 
 				typ = schema.InternalTransfer
@@ -237,6 +234,7 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 				Type:            typ,
 				Direction:       dir,
 				Description:     sbankTransaction.Transaction.Description,
+				UserID:          account.UserID,
 				CategoryGuesses: categories,
 				Origin:          string(origin),
 				Timestamp:       t,
@@ -269,42 +267,32 @@ func syncTransactions(ctx context.Context, g *gorm.DB, account schema.Account, a
 func main() {
 	ctx := context.Background()
 
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file")
-	}
+	cfg := config.Autoload()
 
-	g, err := gorm.Open(sqlite.Open("test.db"))
+	b, err := bekk.NewServer2(*cfg)
 	if err != nil {
 		panic(err)
 	}
 
-	_ = g.AutoMigrate(schema.Session{}, schema.User{}, schema.AccessToken{}, schema.RefreshToken{}, schema.CategoryGuess{}, schema.Category{}, schema.Budget{}, schema.BudgetPost{})
-
-	s := ljwm.NewServer(g, os.Getenv("FIN_INST"), os.Getenv("REDIRECT_URI"), os.Getenv("CLIENT_ID"), os.Getenv("CLIENT_SECRET"))
-
-	users, err := gorm.G[schema.User](g).Find(ctx)
+	users, err := gorm.G[schema.User](b.DB()).Find(ctx)
 	if err != nil {
 		panic(err)
 	}
 
 	for _, user := range users {
-		if user.Email == "linusen.a@gmail.com" {
-			continue
-		}
-
-		accessToken, err := s.GetAccessToken(ctx, g, user)
+		accessToken, err := b.GetAccessToken(ctx, b.DB(), user)
 		if err != nil {
+			fmt.Println(user.Email, user.Oauth2ClientID)
 			panic(err)
 		}
 
-		accounts, err := syncAccounts(ctx, g, user, accessToken)
+		accounts, err := syncAccounts(ctx, b.DB(), user, accessToken)
 		if err != nil {
 			panic(err)
 		}
 
 		for _, account := range accounts {
-			_, err = syncTransactions(ctx, g, *account, accessToken)
+			_, err = syncTransactions(ctx, b.DB(), *account, accessToken)
 			if err != nil {
 				panic(err)
 			}

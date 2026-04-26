@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"encoding/json"
@@ -56,4 +56,5 @@ var Templates = template.Must(template.New("").
 		"ui/budget.tmpl",
 		"ui/add-post.tmpl",
 		"ui/budget-post.tmpl",
+		"ui/auth.tmpl",
 		"ui/transactions-list.tmpl"))

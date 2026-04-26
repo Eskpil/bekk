@@ -1,14 +1,14 @@
-package ljwm
+package bekk
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -27,7 +27,7 @@ type SearchCategoriesResponse struct {
 	Categories  []schema.Category
 }
 
-func (s *server) Transactions(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Transactions(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -77,7 +77,7 @@ func (s *server) Transactions(w http.ResponseWriter, r *http.Request) {
 	return
 }
 
-func (s *server) Recategorize(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) Recategorize(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -125,7 +125,7 @@ func (s *server) Recategorize(w http.ResponseWriter, r *http.Request) {
 	return
 }
 
-func (s *server) ApplyCategory(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) ApplyCategory(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -146,7 +146,8 @@ func (s *server) ApplyCategory(w http.ResponseWriter, r *http.Request) {
 	categoryID := r.PathValue("category_id")
 
 	transaction, err := gorm.G[schema.Transaction](s.db).
-		Preload("Account.User", nil).
+		Preload("Account", nil).
+		Preload("User", nil).
 		Preload("CategoryGuesses.Category", nil).
 		Where("id = ?", transactionID).
 		First(ctx)
@@ -156,11 +157,11 @@ func (s *server) ApplyCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if transaction.Account.User.ID != user.ID {
+	if transaction.User.ID != user.ID {
 		panic("403")
 	}
 
-	var applied bool
+	applied := false
 
 	for i := range transaction.CategoryGuesses {
 		g := &transaction.CategoryGuesses[i]
@@ -173,10 +174,21 @@ func (s *server) ApplyCategory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// must validate before writing
 	if !applied {
-		s.writeError(w, http.StatusBadRequest, errors.New("invalid category"))
-		return
+		cg := schema.CategoryGuess{
+			ID:            uuid.NewString(),
+			Confidence:    100,
+			CategoryID:    categoryID,
+			TransactionID: transactionID,
+		}
+
+		err := gorm.G[schema.CategoryGuess](s.db).Create(ctx, &cg)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err)
+			return
+		}
+
+		transaction.CategoryGuesses = append(transaction.CategoryGuesses, cg)
 	}
 
 	// persist safely
@@ -192,17 +204,11 @@ func (s *server) ApplyCategory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "text/html")
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/transactions/%s/recategorize", transaction.ID))
 	w.WriteHeader(http.StatusOK)
-
-	w.Write([]byte(`
-        <div class="p-4 bg-green-50 text-green-700 rounded">
-            Category updated successfully
-        </div>
-    `))
 }
 
-func (s *server) SearchCategories(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) SearchCategories(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 

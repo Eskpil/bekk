@@ -1,0 +1,26 @@
+{{ define "auth" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Auth</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body class="min-h-screen bg-gray-950 p-8">
+  <div class="space-y-4">
+    {{ range .Clients }}
+    <div>
+      <button 
+        class="w-32 bg-indigo-600 text-white text-sm font-medium py-2 rounded-lg 
+              hover:bg-indigo-700 transition-colors focus:ring-2 focus:ring-blue-400"
+        hx-on:click="window.location.href='/auth/authorize?client_id={{ .ID }}'"
+      >
+        {{ .Name }}
+      </button>
+    </div>
+    {{ end}}
+  </div>
+</body>
+{{ end }}

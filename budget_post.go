@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"ljwm/internal/schema"
-	"ljwm/utils"
+	"bekk/internal/schema"
+	"bekk/utils"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -36,7 +36,7 @@ type BudgetPostResponse struct {
 	Transactions []schema.Transaction
 }
 
-func (s *server) handleAddBudgetPost(w http.ResponseWriter, r *http.Request, user schema.User) {
+func (s *Bekk) handleAddBudgetPost(w http.ResponseWriter, r *http.Request, user schema.User) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -92,7 +92,7 @@ func (s *server) handleAddBudgetPost(w http.ResponseWriter, r *http.Request, use
 	return
 }
 
-func (s *server) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -137,7 +137,7 @@ func (s *server) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
 
 	lastThreePeriods := utils.FindPreviousBudgetPeriods(budget.PeriodStart, 3)
 	for _, period := range lastThreePeriods {
-		transactions, err := GetBudgetPostTransactions(ctx, s.db, categorySlug, period.Start, period.End)
+		transactions, err := GetBudgetPostTransactions(ctx, s.db, user.ID, categorySlug, period.Start, period.End)
 		if err != nil {
 			fmt.Println("failed to find transactions", err)
 			s.writeError(w, http.StatusInternalServerError, err)
@@ -153,7 +153,7 @@ func (s *server) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
 	{
 		period := lastPeriod[0]
 
-		transactions, err := GetBudgetPostTransactions(ctx, s.db, categorySlug, period.Start, period.End)
+		transactions, err := GetBudgetPostTransactions(ctx, s.db, user.ID, categorySlug, period.Start, period.End)
 		if err != nil {
 			fmt.Println("failed to find transactions", err)
 			s.writeError(w, http.StatusInternalServerError, err)
@@ -165,7 +165,7 @@ func (s *server) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	{
-		transactions, err := GetBudgetPostTransactions(ctx, s.db, categorySlug, time.Now().Add(-24*time.Hour*7), time.Now())
+		transactions, err := GetBudgetPostTransactions(ctx, s.db, user.ID, categorySlug, time.Now().Add(-24*time.Hour*7), time.Now())
 		if err != nil {
 			fmt.Println("failed to find transactions", err)
 			s.writeError(w, http.StatusInternalServerError, err)
@@ -196,7 +196,7 @@ func (s *server) AddBudgetPost(w http.ResponseWriter, r *http.Request) {
 	return
 }
 
-func (s *server) BudgetPost(w http.ResponseWriter, r *http.Request) {
+func (s *Bekk) BudgetPost(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -226,7 +226,7 @@ func (s *server) BudgetPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	transactions, err := GetBudgetPostTransactions(ctx, s.db, budgetPost.CategorySlug, budgetPost.Budget.ActualPeriodStart, budgetPost.Budget.ActualPeriodEnd)
+	transactions, err := GetBudgetPostTransactions(ctx, s.db, user.ID, budgetPost.CategorySlug, budgetPost.Budget.ActualPeriodStart, budgetPost.Budget.ActualPeriodEnd)
 	if err != nil {
 		fmt.Println("failed to find transactions", err)
 		s.writeError(w, http.StatusInternalServerError, err)

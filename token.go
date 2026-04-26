@@ -1,4 +1,4 @@
-package ljwm
+package bekk
 
 import (
 	"context"
@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"ljwm/internal/schema"
+	"bekk/internal/schema"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
-func (s *server) refreshTokens(ctx context.Context, g *gorm.DB, refreshToken *schema.RefreshToken, user schema.User) (string, error) {
+func (s *Bekk) refreshTokens(ctx context.Context, g *gorm.DB, refreshToken *schema.RefreshToken, user schema.User) (string, error) {
 	//curl \
 	//--location \
 	//--request POST \
@@ -30,9 +30,14 @@ func (s *server) refreshTokens(ctx context.Context, g *gorm.DB, refreshToken *sc
 	//--data-urlencode "refresh_token=REFRESH_TOKEN" \
 	//--data-urlencode 'grant_type=refresh_token'
 
+	oauth2Client, err := s.findOauth2Client(user.Oauth2ClientID)
+	if err != nil {
+		return "", err
+	}
+
 	v := url.Values{
-		"client_id":     {s.clientID},
-		"client_secret": {s.clientSecret},
+		"client_id":     {oauth2Client.ClientID},
+		"client_secret": {oauth2Client.ClientSecret},
 		"refresh_token": {refreshToken.Value},
 		"grant_type":    {"refresh_token"},
 	}
@@ -108,10 +113,10 @@ func (s *server) refreshTokens(ctx context.Context, g *gorm.DB, refreshToken *sc
 
 	_, err = gorm.G[*schema.User](g).Where("id = ?", existing.ID).Updates(ctx, existing)
 
-	return token.AccessToken, nil
+	return token.AccessToken, err
 }
 
-func (s *server) GetAccessToken(ctx context.Context, g *gorm.DB, user schema.User) (string, error) {
+func (s *Bekk) GetAccessToken(ctx context.Context, g *gorm.DB, user schema.User) (string, error) {
 	accessToken, err := gorm.G[*schema.AccessToken](g).Where("id = ? ", user.AccessTokenID).First(ctx)
 	if err != nil {
 		return "", err

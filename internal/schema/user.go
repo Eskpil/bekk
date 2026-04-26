@@ -11,6 +11,7 @@ type User struct {
 	AccessToken    AccessToken  `json:"-"`
 	RefreshTokenID string       `json:"-"`
 	RefreshToken   RefreshToken `json:"-"`
+	Oauth2ClientID string       `gorm:"column:oauth2_client_id"`
 }
 
 type AccessToken struct {
